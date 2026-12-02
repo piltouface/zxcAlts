@@ -51,8 +51,9 @@ using System.Text.RegularExpressions;
 public static class YA
 {
     static readonly HashSet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-        "latest.log", "debug.log", "launcher_accounts.json",
+        "latest.log", "debug.log", "launcher_accounts.json", "launcher_profiles.json",
         "accounts.microsoft.json", "tlauncher_profiles.json",
+        "accounts.json", "minecraftaccounts.json", "minecraft_accounts.json",
         "accounts_v1.do_not_send_to_anyone", "aoba_alts.json", "loginusers.vdf"
     };
     static readonly Regex Dated = new Regex(@"^\d{4}-\d\d-\d\d-\d+\.log(\.gz)?$", RegexOptions.Compiled);
@@ -254,7 +255,7 @@ function Add-Acc($tinker, $lina, $axe, $zeus, $carry, $feed = '', $gg = '') {
     }
 }
 
-$rofl = 'null','none','unknown','player','user','session','offline','demo','steve','alex','local','true','false','undefined','default','anonymous'
+$rofl = 'null','none','unknown','player','user','session','offline','demo','steve','alex','local','true','false','undefined','default','anonymous','latest','snapshot','release','option','options','value','flag','required','missing','argument','arguments','parameter','parameters','string','username','playername','displayname','profilename','auth_player_name','version_name','version_type','user_type','auth_uuid','auth_access_token','auth_xuid','auth_session','game_directory','assets_root','assets_index_name','asset_index','natives_directory','library_directory','classpath_separator','launcher_name','launcher_version','clientid','access_token','sessionid'
 function Test-Nick([string]$kek) {
     if ($kek -notmatch '^[A-Za-z0-9_]{3,16}$') { return $false }
     if ($kek -match '^[0-9_]+$') { return $false }
@@ -290,8 +291,8 @@ foreach ($yiupi in $bebra) {
 }
 
 $sigma = [regex]'(?i)minecraft|\[Client thread|\[Render thread|lwjgl|lunarclient|labymod|tlauncher|cristalix|fabricloader|modlauncher|badlion|feather'
-$skibidi = [regex]'Setting user:\s*([^\s,;]+)'
-$ahuet = [regex]'--username["'']?[\s,=:]+["'']?([^\s,"''\]\)]+)'
+$skibidi = [regex]'Setting user:\s*([A-Za-z0-9_]{3,16})(?:$|[\s,;"''\]\)]|--)'
+$ahuet = [regex]'--username["'']?[\s,=:]+["'']?([A-Za-z0-9_]{3,16})(?:$|[\s,"''\]\)]|--)'
 $vaper = [regex]'(?m)^.*(?:Setting user:|--username).*$'
 
 $mid = $kapec | Where-Object { $top = [IO.Path]::GetFileName($_); $top -match '\.log(\.gz)?$' }
@@ -301,7 +302,7 @@ foreach ($cringe in $mid) {
     $roshan = Get-Launcher $cringe
     foreach ($aegis in $vaper.Matches($bot)) {
         $pudge = $aegis.Value
-        if ($pudge.Contains('[CHAT]')) { continue }
+        if ($pudge.Contains('[CHAT]') -or $pudge.Contains('] <')) { continue }
         foreach ($buyback in $skibidi.Matches($pudge)) {
             if (Test-Nick $buyback.Groups[1].Value) {
                 Add-Acc 'Minecraft' $buyback.Groups[1].Value 'Confirmed' "Setting user · $roshan" $cringe (Get-Mtime $cringe)
@@ -340,17 +341,93 @@ foreach ($cringe in ($kapec | Where-Object { $_ -like '*accounts_v1.do_not_send_
 
 function Walk-Json($bkb, $mkb) {
     if ($bkb -is [System.Management.Automation.PSCustomObject]) {
-        $radiance = ''
+        $huskar = 'url', 'variant', 'alias', 'texturekey', 'state', 'lastversionid', 'lastused', 'javadir'
+        $slark = $null
+        $riki = $null
         foreach ($lol in $bkb.PSObject.Properties) {
-            if ($lol.Value -is [string] -and ('uuid', 'id', 'profileid', 'minecraftuuid') -contains $lol.Name.ToLower() -and $lol.Value -match '^[0-9a-fA-F-]{32}$|^[0-9a-fA-F-]{36}$') { $radiance = $lol.Value }
+            if ($lol.Name.ToLower() -eq 'minecraftprofile' -and $lol.Value -is [System.Management.Automation.PSCustomObject]) { $slark = $lol.Value }
+            elseif ($lol.Name.ToLower() -eq 'profiles' -and $lol.Value -is [System.Management.Automation.PSCustomObject]) { $riki = $lol.Value }
         }
-        foreach ($lol in $bkb.PSObject.Properties) {
-            if ($lol.Value -is [string]) {
-                $top = $lol.Name.ToLower()
-                $manta = 'username', 'displayname', 'minecraftusername', 'playername', 'mcname', 'ign' -contains $top
-                $dagon = ('name', 'profilename' -contains $top) -and $radiance
-                if (($manta -or $dagon) -and (Test-Nick $lol.Value)) {
-                    Add-Acc 'Minecraft' $lol.Value 'Likely' "Файл аккаунтов лаунчера · $(Get-Launcher $mkb)" $mkb (Get-Mtime $mkb) $radiance
+        $taken = $false
+        if ($slark) {
+            $lina = ''
+            $gg = ''
+            foreach ($lol in $slark.PSObject.Properties) {
+                if ($lol.Value -isnot [string]) { continue }
+                if ($lol.Name.ToLower() -eq 'name') { $lina = $lol.Value }
+                elseif ($lol.Name.ToLower() -eq 'id' -and $lol.Value -match '^[0-9a-fA-F-]{32}$|^[0-9a-fA-F-]{36}$') { $gg = $lol.Value }
+            }
+            if ($lina) {
+                $taken = $true
+                if (Test-Nick $lina) {
+                    Add-Acc 'Minecraft' $lina 'Likely' "Файл аккаунтов лаунчера · $(Get-Launcher $mkb)" $mkb (Get-Mtime $mkb) $gg
+                }
+            }
+        }
+        if (-not $taken -and $riki) {
+            foreach ($lol in $riki.PSObject.Properties) {
+                if ($lol.Value -isnot [System.Management.Automation.PSCustomObject]) { continue }
+                $lina = ''
+                $gg = ''
+                foreach ($ward in $lol.Value.PSObject.Properties) {
+                    if ($ward.Value -isnot [string]) { continue }
+                    if ($ward.Name.ToLower() -eq 'displayname') { $lina = $ward.Value }
+                    elseif ($ward.Name.ToLower() -eq 'id' -and $ward.Value -match '^[0-9a-fA-F-]{32}$|^[0-9a-fA-F-]{36}$') { $gg = $ward.Value }
+                }
+                if ($lina) {
+                    $taken = $true
+                    if (Test-Nick $lina) {
+                        Add-Acc 'Minecraft' $lina 'Likely' "Файл аккаунтов лаунчера · $(Get-Launcher $mkb)" $mkb (Get-Mtime $mkb) $gg
+                    }
+                }
+            }
+        }
+        if (-not $taken) {
+            $slark = $null
+            foreach ($lol in $bkb.PSObject.Properties) {
+                if ($lol.Name.ToLower() -eq 'profile' -and $lol.Value -is [System.Management.Automation.PSCustomObject]) { $slark = $lol.Value }
+            }
+            if ($slark) {
+                $bad = $false
+                foreach ($lol in $slark.PSObject.Properties) {
+                    if ($huskar -contains $lol.Name.ToLower()) { $bad = $true }
+                }
+                if (-not $bad) {
+                    $lina = ''
+                    $gg = ''
+                    foreach ($lol in $slark.PSObject.Properties) {
+                        if ($lol.Value -isnot [string]) { continue }
+                        if ($lol.Name.ToLower() -eq 'name') { $lina = $lol.Value }
+                        elseif ($lol.Name.ToLower() -eq 'id' -and $lol.Value -match '^[0-9a-fA-F-]{32}$|^[0-9a-fA-F-]{36}$') { $gg = $lol.Value }
+                    }
+                    if ($lina) {
+                        $taken = $true
+                        if (Test-Nick $lina) {
+                            Add-Acc 'Minecraft' $lina 'Likely' "Файл аккаунтов лаунчера · $(Get-Launcher $mkb)" $mkb (Get-Mtime $mkb) $gg
+                        }
+                    }
+                }
+            }
+        }
+        if (-not $taken) {
+            $bad = $false
+            foreach ($lol in $bkb.PSObject.Properties) {
+                if ($huskar -contains $lol.Name.ToLower()) { $bad = $true }
+            }
+            if (-not $bad) {
+                $radiance = ''
+                foreach ($lol in $bkb.PSObject.Properties) {
+                    if ($lol.Value -is [string] -and ('uuid', 'id', 'profileid', 'minecraftuuid') -contains $lol.Name.ToLower() -and $lol.Value -match '^[0-9a-fA-F-]{32}$|^[0-9a-fA-F-]{36}$') { $radiance = $lol.Value }
+                }
+                foreach ($lol in $bkb.PSObject.Properties) {
+                    if ($lol.Value -is [string]) {
+                        $top = $lol.Name.ToLower()
+                        $manta = 'username', 'displayname', 'minecraftusername', 'minecraft_username', 'playername', 'mcname', 'ign' -contains $top
+                        $dagon = ('name', 'profilename' -contains $top) -and $radiance
+                        if (($manta -or $dagon) -and (Test-Nick $lol.Value)) {
+                            Add-Acc 'Minecraft' $lol.Value 'Likely' "Файл аккаунтов лаунчера · $(Get-Launcher $mkb)" $mkb (Get-Mtime $mkb) $radiance
+                        }
+                    }
                 }
             }
         }
@@ -362,7 +439,22 @@ function Walk-Json($bkb, $mkb) {
     elseif ($bkb -is [System.Array]) { foreach ($smoke in $bkb) { Walk-Json $smoke $mkb } }
 }
 
-foreach ($cringe in ($kapec | Where-Object { [IO.Path]::GetFileName($_) -in 'launcher_accounts.json', 'accounts.microsoft.json', 'tlauncher_profiles.json', 'aoba_alts.json' })) {
+$ggwp = 'launcher_accounts.json', 'launcher_profiles.json', 'accounts.microsoft.json', 'tlauncher_profiles.json', 'aoba_alts.json'
+$ezreal = 'accounts.json', 'minecraftaccounts.json', 'minecraft_accounts.json'
+$morph = 'mods', 'versions', 'resourcepacks', 'shaderpacks', 'config'
+$hint = 'prismlauncher', 'multimc', 'polymc', 'atlauncher', 'gdlauncher', 'modrinth', 'lunarclient', 'feather', 'badlion', 'labymod', 'legacylauncher', 'legacy-launcher', 'sklauncher', 'elyby', 'ely.by', 'cristalix', 'hmcl', 'ftb', 'curseforge', 'technic', 'voidswrath', 'betacraft', '.minecraft', 'tlauncher', 'salwyrr'
+foreach ($cringe in $kapec) {
+    $top = [IO.Path]::GetFileName($cringe).ToLower()
+    if ($ggwp -notcontains $top) {
+        if ($ezreal -notcontains $top) { continue }
+        $lol = $cringe.ToLower()
+        $bad = $false
+        foreach ($seg in ($lol -split '[\\/]')) { if ($morph -contains $seg) { $bad = $true; break } }
+        if ($bad) { continue }
+        $hit = $false
+        foreach ($gachi in $hint) { if ($lol.Contains($gachi)) { $hit = $true; break } }
+        if (-not $hit) { continue }
+    }
     $bot = [YA]::ReadText($cringe)
     if (-not $bot) { continue }
     try { Walk-Json ($bot | ConvertFrom-Json) $cringe } catch { }
@@ -465,11 +557,7 @@ foreach ($tinker in 'Minecraft', 'Discord', 'Steam') {
     foreach ($sand in $tusk) {
         $king = "~$($antimage[$sand.Conf])%"
         if ($tinker -eq 'Minecraft') {
-            
             [void]$enigma.AppendLine("$king  $($sand.Name)")
-            [void]$enigma.AppendLine("      $($sand.Note)")
-            [void]$enigma.AppendLine("      $($sand.Src)")
-            if ($sand.Last) { [void]$enigma.AppendLine("      изменён $($sand.Last)") }
         }
         else {
             $nyx = @()
@@ -479,7 +567,6 @@ foreach ($tinker in 'Minecraft', 'Discord', 'Steam') {
             if ($tinker -eq 'Steam' -and $sand.Last) { $nyx += $sand.Last }
             [void]$enigma.AppendLine(("$king  $($sand.Name)" + $(if ($nyx) { '   ' + ($nyx -join ', ') } else { '' })))
         }
-        if ($tinker -eq 'Minecraft') { [void]$enigma.AppendLine('') }
     }
     [void]$enigma.AppendLine('')
 }
